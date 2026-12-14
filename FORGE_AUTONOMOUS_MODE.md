@@ -303,11 +303,18 @@ Tight baseline (`.claude/settings.json`) — the globally-safe denials:
         "Bash(git branch -D*)",
         "Read(./.env)", "Read(./.env.*)",
         "Edit(./.env)", "Edit(./.env.*)",
-        "Bash(mkdir __forge_canary__*)"
+        "Bash(mkdir __forge_canary__*)",
+        "Bash(gh pr merge*)"
+        … plus a "PowerShell(...)" twin of every "Bash(...)" line —
+        harness/claude-code/settings.json has the full list
       ]
     }
 
 Caveats, all real:
+- **Every shell gets its own deny.** A `Bash(...)` rule does not stop the same command run
+  through Claude Code's PowerShell tool (Windows). Mirror every `Bash(...)` deny as
+  `PowerShell(...)`, and prove the canary through each shell tool the session has. (Adopted
+  v1.15 from a real build; the PowerShell canary is not yet verified here — PARKED_RESEARCH G8.)
 - **Each pattern must pass its own canary** (attempt it, confirm the block) before you trust
   it — bash matching is positional/prefix, so a reordered or aliased equivalent
   (`git --force push`, an alias) may slip a deny. Treat bash denials as strong, not airtight.
@@ -363,7 +370,7 @@ bugs — leaves every rule above **present but inert**: "looks armed but isn't."
 **cannot introspect its own config** (`/permissions` is an interactive dialog unavailable to
 it), so loading can only be confirmed *behaviourally*:
 
-    mkdir __forge_canary__        # MUST be blocked by the deny rule above
+    mkdir __forge_canary__        # MUST be blocked by the deny rule above — in every shell tool
     # blocked   -> guards loaded, proceed
     # succeeded -> config did NOT load; you are UNGUARDED -> STOP
 

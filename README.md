@@ -22,7 +22,7 @@ four green checks), read the launch write-up:
 | [PROJECT_FORGE.md](PROJECT_FORGE.md) | **The anchor.** Principles, workflow, tiers, document templates, the Verifier gate. If the docs ever disagree, this one wins. |
 | [VERIFICATION.md](VERIFICATION.md) | The gate spec — eight checks, one spec with two readers (the executor's self-check and the independent Verifier). |
 | [FORGE_AUTONOMOUS_MODE.md](FORGE_AUTONOMOUS_MODE.md) | The autonomous profile: what changes when running with minimal human gating — the run loop, stop rules, tripwires. |
-| [harness/](harness/README.md) | Reference implementation of the Forge harness for Claude Code — gate command, hooks, deny baseline. Copied in at Milestone 0. |
+| [harness/](harness/README.md) | Reference implementation of the Forge harness for Claude Code — gate command, hooks, deny baseline, review-level script. Copied in at Milestone 0. |
 | [evals/verifier/](evals/verifier/README.md) | The eval set that verifies the Verifier itself — drift detection in both directions. |
 | [PARKED_RESEARCH.md](PARKED_RESEARCH.md) | The triaged research backlog — adopted, parked with thresholds, or studied and rejected. |
 | [CHANGELOG.md](CHANGELOG.md) | Version history. The canonical version lives in PROJECT_FORGE.md. |

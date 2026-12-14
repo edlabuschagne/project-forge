@@ -4,6 +4,60 @@ All notable changes to the Forge methodology are recorded here. The canonical
 version lives in `PROJECT_FORGE.md` (the `**Forge vX.Y**` line); this file tracks
 its history. Format loosely follows Keep a Changelog; dates are ISO 8601.
 
+## 1.15 — 2026-12-14
+
+Harvested from a real Tier 2 build (Die Weskus Huis): patterns proven there, stated here as
+provider-agnostic contracts, with the build cited as the worked example (`PROJECT_FORGE.md`
+appendix).
+
+### Added
+- **Review levels — FULL and LIGHT** (`PROJECT_FORGE.md` new section + CLAUDE.md template):
+  the level is decided by a script from changed paths and risky words, failing closed to FULL;
+  tripwires and the security floor are identical at both levels. LIGHT batches small changes
+  into one PR with one approval at merge, and logs Verifier notes instead of reworking them
+  unless they touch correctness, a criterion or the security floor. Reference script:
+  `harness/scripts/review-level.mjs` (Node; tune its lists per project). `/forge-verify` Step 1
+  puts its output and the branch at the head of the Gate Report.
+- **Seen-failing rule** (FULL level): a new check counts only after it has been seen failing once.
+- **Environments and the release contract** (`PROJECT_FORGE.md` Shipping): staging +
+  production; a guarded deploy script (named targets only; production only from a clean `main`
+  identical to `origin/main`; build scanned for local-only secrets and stand-ins; commit stamped;
+  post-deploy target check); a human-run production release with secrets fetched at runtime
+  from a password manager and browser checks on both environments. Staging deploys need no
+  approval; production always does; staging database migrations still ask (template).
+- **New rule: staging can never email, message or charge a real person** (recipient
+  allow-list, test-mode payment keys) — any credential that reaches staging can do whatever
+  staging can.
+- **Branch + PR workflow as the Tier 2+ default** (Shipping, Milestone 0, CLAUDE.md template,
+  `/forge-verify` Step 5): Claude branches and opens the PR with the Gate Report as its body;
+  the human merges; merged branches delete automatically. `gh pr merge` added to the harness
+  deny baseline.
+- **CI is the authoritative test run** (Dev-ops automation): clean Linux runner; actions pinned
+  to full SHAs; `permissions: contents: read`; dependency scanning on. Pattern: the deployed
+  staging check runs in CI with a staging-only credential, dispatched by Claude, scoped to the
+  narrowest step, artefacts scrubbed before upload, every credential with an expiry and renewal
+  date. **Its first live run is pending (DWH PR #44)** — adopted on design review, not yet on
+  a green run.
+- **HANDOFF size cap** (CLAUDE.md template + `/forge-verify` Steps 1 and 5): HANDOFF stays under
+  ~25 KB; finished milestones move to `docs/HISTORY.md`. Checked at the gate, not mid-build — a
+  mid-build nag would spend tokens trimming HANDOFF to save tokens. Born from DWH, whose
+  HANDOFF reached 183 KB, about 45k tokens paid at every session start.
+- `PARKED_RESEARCH.md` **G1–G8** — v1.16 candidates, trigger: trial in the auction site's M0.
+
+### Changed
+- **Harness deny baseline mirrored for PowerShell** (`harness/claude-code/settings.json`,
+  `FORGE_AUTONOMOUS_MODE.md` appendix): every `Bash(...)` deny has a `PowerShell(...)` twin — a
+  Bash rule does not cover Claude Code's PowerShell tool. The twins are **not yet verified
+  behaviourally** here (canary re-run parked as G8).
+- GitHub Action appendix text: no longer "parked for push-to-repo"; still opt-in, since the PR
+  body is already the Gate Report.
+- Default stack (appendix worked example): Cloudflare Workers with static assets instead of
+  Pages / Pages Functions — Cloudflare now recommends Workers for new projects.
+- Forge's own CI: `actions/checkout` pinned to a full commit SHA (verified against the v7.0.1
+  tag); `.github/dependabot.yml` keeps it current.
+- `VERIFICATION.md` and the Verifier prompt are unchanged, so the Verifier eval is not re-run.
+- Canonical version bumped to **1.15**.
+
 ## 1.14 — 2026-09-23
 
 ### Added

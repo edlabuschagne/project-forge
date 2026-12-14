@@ -5,7 +5,7 @@
 **Prepared for:** Forge v1.7 (model-agnostic AI-assisted software methodology)
 **Purpose:** Holding-pen candidates harvested from Anthropic's published technical work, for LATER triage. Nothing adopted now — collected and assessed only.
 
-## Triage status — 2026-09-23 (updated for Forge v1.14)
+## Triage status — 2026-12-14 (updated for Forge v1.15)
 
 Adopted since this file was prepared (v1.7-era); entries kept below as the research record:
 - **A1/A2 — deterministic guardrail stack** → ADOPTED v1.8 (`FORGE_AUTONOMOUS_MODE.md`
@@ -22,7 +22,7 @@ Adopted since this file was prepared (v1.7-era); entries kept below as the resea
 Still parked: A3 sandboxing
 (threshold unchanged: unattended runs / untrusted code), A4 managed settings, A5 secret
 hygiene, A6 ranked security findings, B3 modal blind spot, D1–D3 context budget /
-progressive disclosure, E1–E4. F1–F3 stay rejected.
+progressive disclosure, E1–E4, G1–G8 (v1.16 candidates). F1–F3 stay rejected.
 
 ## TL;DR
 
@@ -99,6 +99,42 @@ Forge's Autonomous Mode names "hard tripwires that STOP on irreversible operatio
 **E3. Extended thinking / plan mode at gate boundaries (IMPROVE).** Forge plans in Claude.ai chat, but the Claude Code side could use **plan mode** (read-only; proposes a plan and waits — a built-in stop-and-wait gate) and **extended-thinking keywords** ("think"/"think hard"/"ultrathink") at planning moments. Anthropic's research found extended thinking improves instruction-following and is best used during the plan phase and "stuck-in-a-loop" moments. This reinforces Forge's planning/execution split *within* the harness without breaking it. Caveat: thinking keywords work in Claude Code, not the API/app, which sits fine with model-agnosticism only if treated as a Claude-specific optimization, not a dependency. Source: anthropic.com/engineering/claude-think-tool; Claude Code plan-mode docs.
 
 **E4. Spec↔harness change coupling as a CI check (IMPROVE; parked 2026-09-23, Forge v1.14).** The shipped gate command (`harness/claude-code/commands/forge-verify.md`) operationalises `VERIFICATION.md`, and the harness `settings.json` operationalises the `FORGE_AUTONOMOUS_MODE.md` appendix — so a spec edit that never reaches the harness leaves projects running a gate that quietly disagrees with the methodology. The parkable mechanism is a CI tripwire: fail a push or PR whose changed files touch `VERIFICATION.md` without `forge-verify.md` (or `FORGE_AUTONOMOUS_MODE.md` without `settings.json`), with a `[harness-unaffected]` commit-message escape for spec edits that genuinely need no harness change. **Not adopted in v1.14, deliberately:** the suspicion that prompted it came from a stale planning-side snapshot of this repo — the Claude.ai Project’s copy of the harness predated v1.13 — not from drift in the repo itself; v1.13 shipped the spec and harness changes in the same commit. A tripwire with no demonstrated trigger is speculative generality, which the leanness floor rejects. **Threshold to adopt:** a real gate is ever found running on a harness that disagrees with the spec — drift originating in *this* repo, not in a downstream copy. At that point the coupling rule is evidence-backed and becomes a second check in `scripts/forge-drift-check.sh`, the same growth rule the Verifier eval set uses.
+
+### G. v1.16 candidates — trial in the auction site's M0 (parked 2026-12-14, Forge v1.15)
+
+Harvested alongside the v1.15 Die Weskus Huis patterns, but not yet proven on a real build.
+**Shared trigger: trial in the auction site's Milestone 0.** Each is adopted only if it works
+there; until then none of it is in the harness.
+
+**G1. `onFailure: "block"` guard hooks.** A hook setting that makes a crashing or erroring guard
+hook block the call instead of passing it through — would close the fail-open gap the
+autonomous appendix's Layer 2 warns about (exit 1 / uncaught error pass through).
+
+**G2. Node exec-form hooks.** Hooks run as `node <script>.mjs` in exec form, with no Git Bash
+dependency — would retire the LF / jq-free / Git Bash constraints the `.sh` hooks carry on Windows.
+
+**G3. `/run-skill-generator` + a project verify skill.** Generate a project skill that launches
+and drives the app, so outcome capture (VERIFICATION.md §3) starts from a tested recipe instead
+of being re-derived per project.
+
+**G4. `.claude/launch.json` `autoVerify`.** A launch configuration that lets the harness verify
+the running app automatically after changes. Check it stays deterministic capture, not the
+model driving the run.
+
+**G5. Official Cloudflare plugin with least-privilege OAuth.** Replace a broad `wrangler login`
+credential with scoped OAuth — least privilege for the deploy path.
+
+**G6. Separate Cloudflare account for staging (Tier 3).** Account-level separation, so a
+staging credential cannot reach production at all — the "any credential that reaches staging
+can do whatever staging can" rule, taken one level up.
+
+**G7. Weekly Dependabot / branch-prune scheduled task.** A scheduled run that reviews the week's
+Dependabot PRs and prunes merged branches. Model in the loop → must obey the Dev-ops cap-and-watch rule.
+
+**G8. Re-prove the guards before Autonomous Mode is trusted (precondition, not a feature).**
+At that M0: re-run the startup canary under auto mode (now the default permission mode) —
+including the v1.15 `PowerShell(...)` deny twins and `gh pr merge` — and re-run the Verifier
+eval on current models. Autonomous Mode is not trusted on that build until both pass.
 
 ### F. Things to park with prejudice (honest pushback)
 

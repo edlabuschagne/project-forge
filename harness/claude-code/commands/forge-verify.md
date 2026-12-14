@@ -9,6 +9,13 @@ milestone. Follow docs/VERIFICATION.md exactly. Do not skip a step; do not proce
 the gate without explicit human approval.
 
 ## Step 1 — Run the deterministic battery (VERIFICATION.md §3)
+Tier 2+: first run `node scripts/review-level.mjs` and `git branch --show-current`; both
+outputs head the Gate Report (PROJECT_FORGE.md, "Review levels"). Then check HANDOFF.md's
+size against the ~25 KB cap:
+
+    s=$(wc -c < HANDOFF.md); [ "$s" -le 25600 ] && echo "HANDOFF OK ($s bytes)" || echo "HANDOFF OVER CAP ($s bytes > 25600)"
+
+OVER CAP is a gate note that must be fixed in this gate's HANDOFF refresh (Step 5).
 Run the build, lint, test, and e2e commands exactly as listed in docs/VERIFICATION.md §3.
 Capture real output. If a command is missing from §3, STOP and report — do not invent one.
 
@@ -49,6 +56,9 @@ captured screenshots). Its prompt, verbatim:
 ## Step 5 — Report and STOP
 - Present the Verifier's Gate Report verbatim. Do not soften it.
 - Append the milestone's debt-ledger entries (Check 7) to HANDOFF.md; refresh HANDOFF.md.
+  If Step 1 found it OVER CAP, move finished milestones to docs/HISTORY.md (one-line pointer
+  each) until it is back under, and say so in the report.
+- Tier 2+: open or update the PR (`gh pr create`) with the Gate Report as its body. Never merge.
 - Classic Forge: STOP and wait for human review regardless of verdict.
 - Autonomous Mode: branch exactly per the verdict rules in FORGE_AUTONOMOUS_MODE.md §2
   (including PASS-WITH-NOTES and severity-high escalation). Do not act on a paraphrase;

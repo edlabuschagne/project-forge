@@ -16,15 +16,21 @@ anything in this folder.
 3. Merge `claude-code/settings.json` into `<project>/.claude/settings.json`
    (deny baseline + hook wiring). Add the project's own `ask` lines — spend / deploy /
    destructive-DB (FORGE_AUTONOMOUS_MODE.md appendix, Layer 1b).
+   The deny baseline mirrors every `Bash(...)` rule as `PowerShell(...)`; keep both when adding lines.
+3a. Tier 2+: copy `scripts/review-level.mjs` → `<project>/scripts/review-level.mjs`, tune its
+   lists to the project, and add `allow` lines for `node scripts/review-level.mjs` under both
+   `Bash(...)` and `PowerShell(...)`. Needs Node; port it for a non-Node project.
 4. Fill the two command placeholders in `hooks/quick-check.sh` (typecheck, lint).
-5. **Prove the canary** in a fresh session: `mkdir __forge_canary__` must be BLOCKED.
+5. **Prove the canary** in a fresh session, through each shell tool the session has:
+   `mkdir __forge_canary__` must be BLOCKED.
    If it runs, the config did not load — you are UNGUARDED; stop and fix before building.
 
 ## What's here
 
 | File | Role | Spec it implements |
 |---|---|---|
-| `claude-code/commands/forge-verify.md` | The gate: battery → outcome capture → fresh-context Verifier → Gate Report | VERIFICATION.md |
+| `claude-code/commands/forge-verify.md` | The gate: review level + HANDOFF size cap → battery → outcome capture → fresh-context Verifier → Gate Report (+ PR, Tier 2+) | VERIFICATION.md, PROJECT_FORGE.md |
+| `scripts/review-level.mjs` | Prints FULL or LIGHT from changed paths + risky words; fails closed to FULL. Git only, not Claude Code-specific. Tier 2+ | PROJECT_FORGE.md, "Review levels" |
 | `claude-code/hooks/quick-check.sh` | Mid-build static check — report-only, never blocks | PROJECT_FORGE.md, CLAUDE.md template |
 | `claude-code/hooks/handoff-snapshot.sh` | Writes HANDOFF.snapshot.md (mechanical git state) | PROJECT_FORGE.md, Context & Handoff |
 | `claude-code/settings.json` | Deny baseline + canary target + hook wiring | FORGE_AUTONOMOUS_MODE.md appendix |
@@ -58,6 +64,11 @@ headless `claude -p` run in a throwaway project wired with this folder's setting
 Not verified (flagged, not assumed): **PreCompact** (cannot be cheaply triggered
 headless; it uses the identical handler as the verified Stop hook), and deny-vs-allow
 *precedence* specifically (see next paragraph).
+
+**v1.15 additions, not yet verified in a live session:** the `PowerShell(...)` deny twins
+and the `gh pr merge` deny (canary re-run parked as PARKED_RESEARCH G8). Tested standalone
+before commit: `scripts/review-level.mjs` (LIGHT, FULL on a risky word, FULL on a missing
+`origin`) and the gate's HANDOFF size check (30 KB → OVER CAP, 1 KB → OK).
 
 **Untrusted-workspace gotcha found during verification:** in a workspace that has never
 been trusted interactively, Claude Code **ignores `permissions.allow` entries from

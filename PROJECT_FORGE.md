@@ -4,7 +4,7 @@
 > is and how to operate as your planning partner. Every new chat or session then
 > becomes a structured Forge planning session.
 
-**Forge v1.14**
+**Forge v1.15**
 
 ---
 
@@ -95,6 +95,8 @@ still apply).
 It delivers, in plain steps:
 - **A version-controlled repo** — `git init`, a first commit, a remote if you want one, and a
   `.gitignore` excluding secrets and build artefacts from commit zero (see the Security principle).
+  Tier 2+: the remote set to delete merged branches automatically, ready for the branch + pull
+  request workflow (see Shipping).
 - **A runnable skeleton** — the minimal app shell in the chosen stack that builds and starts.
   "Hello world that actually runs," not features.
 - **The toolchain proven** — the build/lint/test commands (VERIFICATION.md §3) exist and pass on
@@ -107,6 +109,9 @@ It delivers, in plain steps:
   run on every push, plus the platform's native dependency scanning enabled. Plain tooling,
   no model in the loop (see Dev-ops automation). Turn on what the platform already gives
   before building anything. Tier-scaled: Tier 1 may skip it; Tier 2+ switches it on here.
+- **Staging and the deploy script (deployed projects, Tier 2+)** — the staging environment and
+  the guarded deploy script exist before the first feature, so the first deploy is already a
+  safe one (see Shipping, "Environments and the release contract").
 - **A baseline commit** — a known-good point to revert to (the from-scratch twin of the
   Autonomous Mode adoption baseline, FORGE_AUTONOMOUS_MODE.md §6).
 
@@ -133,6 +138,7 @@ Claude classifies every project into a tier (and tells you which, and why — yo
 | **HANDOFF.md** | — | Generated | Generated + decisions log |
 | **VERIFICATION.md** | Optional | Recommended | Yes |
 | **Memory map** (`KNOWLEDGE.md`) | — | Recommended | Yes |
+| **Branch + PR, review levels** | — | Yes | Yes |
 
 ---
 
@@ -147,6 +153,7 @@ Claude classifies every project into a tier (and tells you which, and why — yo
 | `MILESTONES.md` | Phased build plan + **testable** acceptance criteria | `/docs` |
 | `ACCEPTANCE.json` | Tamper-resistant machine ledger of acceptance criteria — flip-only `passes` contract (Tier 2+) | `/docs` |
 | `HANDOFF.md` | Auto-generated context between sessions (overwritten each session) | Project root |
+| `HISTORY.md` | Finished milestones moved out of HANDOFF.md so it stays small (Tier 2+) | `/docs` |
 | `VERIFICATION.md` | The checklist the Verifier sub-agent runs against | `/docs` |
 | `DECISIONS.md` | Auto-appended log of technical choices (Tier 3) | `/docs` |
 | `PARKED.md` | Holding pen for out-of-scope / shiny-new ideas — captured, not built | `/docs` |
@@ -196,7 +203,8 @@ explicit user approval.
 4. Self-validate against EVERY acceptance criterion — this is your QA checklist
 5. Let the mid-build hook murmur as you go (automatic — see below)
 6. When you believe the milestone is done, run `/forge-verify` (the gate)
-7. Share the Gate Report, then STOP and wait for user review before proceeding
+7. Share the Gate Report (Tier 2+: as the body of the PR), then STOP and wait for user review
+   before proceeding
 
 ## Testing & Verification (two layers — do not confuse them)
 **Mid-build (automatic, featherweight, never blocks).** A `PostToolUse` hook
@@ -215,6 +223,27 @@ Rules:
 - Never proceed past the gate without explicit human approval.
 - If the gate fails, fix and re-run `/forge-verify`. Do not skip it.
 
+## Review levels (Tier 2+)
+- The level comes from `node scripts/review-level.mjs`, never from a task's name or anyone's
+  judgement. Paste its output, with `git branch --show-current`, into every Gate Report.
+- FULL (the script says FULL, or fails): approval before release, seed or config changes;
+  every new check seen failing once before it counts; Verifier findings can trigger rework.
+- LIGHT: small changes batched into one PR; the human approves once, at merge; new tests must
+  run but needn't be seen failing; the Verifier still runs every check, and its notes are
+  logged, not reworked, unless they affect correctness, an acceptance criterion or the
+  security floor. A third review round on a LIGHT change → stop and ask if it's worth it.
+- Tripwires and the security floor are identical at both levels.
+
+## Branches and pull requests (Tier 2+)
+- Work on a branch, never directly on main. Open the PR with `gh pr create`; its body is the
+  Gate Report (a short summary for a LIGHT batch). The human merges; you never do.
+
+## Environments (deployed projects, Tier 2+)
+- Deploy only through the deploy script, by target name. Staging deploys need no approval;
+  production is released by the human, never by you.
+- Staging database migrations still ask.
+- Staging can never email, message or charge a real person.
+
 ## Context & Handoff
 - `HANDOFF.md` is the single source of truth for session state, and it holds *judgment*:
   what's built, decisions and WHY, known issues, next steps. You (the agent) own and
@@ -223,6 +252,9 @@ Rules:
 - Do NOT hand-write mechanical state (branch, git log, changed files). A hook captures
   that automatically in `HANDOFF.snapshot.md` — never edit that file. If its git facts
   contradict the narrative, the git facts win; re-verify before continuing.
+- Keep `HANDOFF.md` under ~25 KB — it is paid for at every session start. The gate checks its
+  size; if it is over, fix it in that gate's HANDOFF refresh: move finished milestones to
+  `docs/HISTORY.md`, leaving a one-line pointer. Don't trim it mid-build.
 - Claude Code's background auto-memory is NON-AUTHORITATIVE. `HANDOFF.md` is canonical.
 
 ## Memory map — the durable-knowledge layer
@@ -261,7 +293,7 @@ On any significant technical decision, append to DECISIONS.md:
 ```
 
 **Tier adjustments:**
-- **Tier 1:** drop the Handoff and Decisions sections; the gate alone (`/forge-verify`) is enough — skip the optional Verifier staging (see VERIFICATION.md).
+- **Tier 1:** drop the Handoff, Decisions, Review levels, Branches and Environments sections; the gate alone (`/forge-verify`) is enough — skip the optional Verifier staging (see VERIFICATION.md).
 - **Tier 2:** everything above as written.
 - **Tier 3:** add — "review HANDOFF.md before each milestone," "cross-reference new features against ARCHITECTURE.md," "document new API endpoints in ARCHITECTURE.md as you go."
 
@@ -412,6 +444,32 @@ real-world Verifier miss becomes a new case.
 
 ---
 
+## Review levels — FULL and LIGHT (Tier 2+)
+
+Not every change carries a milestone's risk: a docs typo and a new payment route should not
+cost the same review. But "this one's small" is exactly the judgement that lets a risky change
+through, so **the level is decided by a script, never by the task's name or anyone's judgement.**
+
+- **How it's decided.** A script compares everything not yet on `main` (commits, uncommitted
+  and untracked files) and prints FULL or LIGHT with its reasons. LIGHT only if every changed
+  path is on the project's allow-list (docs, styles, images, copy) *and* no added line contains
+  a risky word (secrets, auth, raw HTML, shell or database calls, deploy and config). Anything
+  else is FULL, and so is any error: it **fails closed**. The script and its lists are never on
+  the allow-list, so loosening them is itself a FULL change.
+- **The same at both levels:** tripwires, the security floor, the full battery, and the
+  Verifier running every check.
+- **FULL** — the gate as described above, and **every new check must be seen failing once
+  before it counts**: a test that has never been red hasn't proved it can catch anything (run
+  it against the pre-fix code, or with the assertion broken, and note that it failed).
+- **LIGHT** — small changes batch into one PR; the human approves once, at merge. Verifier
+  notes are logged, not reworked, unless they affect correctness, an acceptance criterion, or
+  the security floor. If a LIGHT change needs a third review round, stop and ask.
+
+In Claude Code, copy the reference script from the Forge repo's `harness/scripts/` at
+Milestone 0 and tune its lists (harness/README.md). Tier 1 has no levels.
+
+---
+
 ## Kick-off Prompt (copy, swap the number)
 
 ```
@@ -501,6 +559,10 @@ model-agnostic — name a specific host in your project docs, never in the metho
 
 - **Version control from commit zero.** Set up in Milestone 0 — repo, remote, and a
   `.gitignore` that excludes secrets. Commit after each meaningful feature with clear messages.
+- **Branch and pull request (Tier 2+ default).** Claude works on a branch and opens a pull
+  request whose body is the Gate Report; the human reviews and merges — the merge *is* the
+  approval, recorded where the code lives. Claude never merges (where the harness can block
+  it, it is blocked). Merged branches delete automatically. Tier 1 may commit straight to main.
 - **Deploy early, to a real URL.** Get a thin version live as soon as there's something to see,
   and review on the deployed result, not localhost — it surfaces config, secret, and
   environment problems while they're cheap, and it lets you review from anywhere. (Autonomous
@@ -520,6 +582,34 @@ model-agnostic — name a specific host in your project docs, never in the metho
 - **Keep environments separate.** Local and live stay apart; never test against production
   data; treat the live database as something you can damage and the user can't easily undo.
 
+### Environments and the release contract (deployed projects, Tier 2+)
+
+Two environments: **staging**, where Claude deploys and checks freely, and **production**,
+where real people are. What separates them is who may press the button.
+
+- **Staging deploys need no human approval; production deploys always do.**
+- **Staging can never email, message or charge a real person.** Outgoing email and messages go
+  only to an allow-list of test recipients; payments use the provider's test mode and keys.
+  *Why:* staging's credentials travel — into CI, test runs, Claude's environment — and any
+  credential that reaches staging can do whatever staging can. So staging is built unable to
+  do harm, not merely asked not to.
+- **One guarded deploy script is the only way in.** Its contract, whatever the host:
+  - Named targets only (`staging`, `production`); anything else — a typo, an extra flag —
+    refuses. No override flag, no environment variable that loosens a check.
+  - Production only from a clean `main` identical to `origin/main` (fetched fresh), checked
+    before the build and again right before the deploy. A check that can't complete refuses.
+  - Scans the build output for anything local-only — secret files, test stand-ins, dev
+    overrides — and refuses if one is there.
+  - Stamps the deployed version with its commit (flagged if the tree was dirty).
+  - After deploying, checks the target is the one meant (e.g. the domain points at the service
+    just deployed) and fails loudly if not.
+- **The production release is human-run.** A release script the human runs: the same
+  production guard, the deploy, then real browser checks against **both** environments. The
+  secrets those checks need come from the human's password manager at runtime, straight into
+  that one command — never typed, echoed, or written to disk. Claude never runs it.
+
+Worked example (host-specific): Appendix, "Worked example".
+
 Tier-scaled: Tier 1 may be a single deploy — or local-only, in which case say so and skip this;
 Tier 3 plans environments and deployment properly from the start.
 
@@ -537,6 +627,18 @@ judgment and money stay with you.**
   exactly what continuous automation is for. Wire it to run on every push so a break is
   caught the moment it lands, not three milestones later in cold context. This is plain
   tooling, no model in the loop, so it's cheap, fast, and draws on no AI budget.
+- **CI is the authoritative test run; local is convenience.** The battery runs on a clean Linux
+  runner from a fresh checkout on every push — it catches what a builder's machine hides (an
+  untracked file the tests quietly need, an OS-specific path). When they disagree, CI wins.
+- **Harden the pipeline itself.** Pin every third-party action to a full commit SHA (a tag can
+  move; a SHA can't) and let dependency updates keep the pins current; default the workflow
+  token to `contents: read`; keep dependency scanning on.
+- **Pattern — the deployed staging check runs in CI.** After a staging deploy, Claude dispatches
+  a staging-only workflow running the deployed suite in a real browser, and reads the result.
+  The credential is staging-only and given to the narrowest step (never install steps);
+  artefacts are scrubbed of it before upload, and nothing uploads if a file can't be scanned;
+  a failure goes to the human first, never re-run to green; every credential has an expiry
+  and a written renewal date. Production's check stays in the human's release.
 - **Keep agentic verification in the loop, not the pipeline.** The Verifier already runs
   at the gate. Re-running an agentic review inside automation duplicates it and spends real
   budget on every push. Deterministic checks automate; the Verifier stays where it is.
@@ -547,7 +649,8 @@ judgment and money stay with you.**
 - **The billable / irreversible line stays human-owned.** Automation preps right up to the
   edge of anything that spends money, touches production, or can't be undone — and stops.
   Deploy-to-prod, provisioning, plan upgrades: your call, the same tripwire the Shipping
-  section draws. Auto-merge and auto-deploy automate precisely the step you should own. Don't.
+  section draws. Auto-merge and auto-deploy to production automate precisely the step you
+  should own. Don't.
 - **Cap and watch every unattended run that invokes a model.** Bound it — a turn or
   iteration cap, and a spend you'd be willing to waste — and make it report what it cost. An
   unbounded automated agent is how a stuck loop quietly empties a budget.
@@ -682,12 +785,13 @@ For an unattended run, `--permission-mode dontAsk` denies anything not in your
 `bypassPermissions`, which is reserved for a genuinely sandboxed runner. Pair with scoped
 `--allowedTools` (e.g. `Bash(npm test)`, not bare `Bash`).
 
-### The GitHub Action — available, opt-in, parked for push-to-repo workflows
+### The GitHub Action — available, opt-in, not adopted by default
 `anthropics/claude-code-action@v1` wraps a headless run and handles the GitHub plumbing for
-PR review/response. It's the home for agentic PR review *if you run a PR workflow*. CLAUDE.md
-doubles as its version-controlled CI policy. Cost draws the agentic budget per run; scope
-with `--max-turns` and least-privilege workflow permissions. Not adopted on a push-to-repo
-repo — there's no PR for it to review.
+PR review/response. Since v1.15 the Tier 2+ default is a branch + PR workflow (Shipping), so
+there is a PR for it to review — but the PR body is already the Verifier's Gate Report, so an
+agentic review on top duplicates the gate and draws agentic budget every run. Adopt only
+against a named need; then CLAUDE.md doubles as its version-controlled CI policy, scoped with
+`--max-turns` and least-privilege workflow permissions.
 
 ### Studied and rejected (so they don't creep back)
 - **Agentic Verifier in CI** — the Verifier already runs at the gate in-loop. Re-running it
@@ -695,7 +799,7 @@ repo — there's no PR for it to review.
   Verifier in the loop.
 - **Full auto-deploy / auto-merge** — automates the billable/irreversible line the Shipping
   tripwire reserves for the human. CI preps to the edge; the human pushes the button.
-  (Git-triggered host deploys like Cloudflare Pages are the host's feature and fine — but the
+  (Git-triggered host deploys, such as Cloudflare Workers Builds, are the host's feature and fine — but the
   *decision* to wire prod to a branch is yours, made once, knowingly.)
 - **The four-handler hook zoo (prompt/agent/http handlers) for "semantic dev-ops gates"** —
   where a lean thread grows a CI framework. The report-only PostToolUse check Forge already
@@ -706,6 +810,16 @@ repo — there's no PR for it to review.
 Subscription-capped, no API key by default → `--max-budget-usd` not in play; ceiling is
 `--max-turns` + `/usage`. Builds in VS Code's integrated terminal (headless reachable) while
 planning in the desktop app (not). jq-less Git Bash on Windows → local headless uses text
-output or redirect-to-file. Push-to-repo, no PR workflow → GitHub Action PR review parked,
-not adopted. Net adopted surface: the deterministic battery in CI + native dependency
-scanning; everything agentic stays opt-in and unbuilt until a named need appears.
+output or redirect-to-file. Default web stack: Cloudflare Workers with static assets
+(Cloudflare now recommends Workers over Pages for new projects). Branch + PR workflow
+(`gh pr create`, Gate Report as body; `gh pr merge` denied) → GitHub Action PR review still
+not adopted: the gate already reviews. Net adopted surface: the deterministic battery in CI +
+native dependency scanning; everything agentic stays opt-in and unbuilt until a named need
+appears.
+
+The v1.15 patterns were harvested from one Tier 2 build — Die Weskus Huis, a booking site on
+Cloudflare Workers + D1 (private repo; files named, not linked): `scripts/review-level.mjs`
+(Review levels); `scripts/deploy.mjs` + `scripts/lib/git-guard.mjs` (the guarded deploy
+script); `scripts/release.mjs` (the human-run release, secrets via `op run`);
+`.github/workflows/deployed-staging.yml` (staging check in CI); `ci.yml` + `dependabot.yml`
+(SHA-pinned, read-only CI); `.claude/settings.json` (every deny mirrored for Bash and PowerShell).
